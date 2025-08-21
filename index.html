@@ -1,0 +1,140 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>発音練習アプリ</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 20px;
+        }
+        #container {
+            display: flex;
+            flex-direction: row;
+            justify-content: space-around;
+            width: 100%;
+        }
+        #controls, #wordDisplay {
+            flex: 1;
+            margin: 20px;
+            text-align: center;
+        }
+        button {
+            font-size: 24px;
+            padding: 20px;
+            margin: 10px;
+            width: 200px;
+        }
+        #word {
+            font-size: 48px;
+            margin: 20px;
+        }
+        #status {
+            font-size: 24px;
+            color: red;
+        }
+    </style>
+</head>
+<body>
+    <h1>発音練習アプリ</h1>
+    <div id="container">
+        <div id="wordDisplay">
+            <div id="word">おはよう</div>
+            <div id="status"></div>
+        </div>
+        <div id="controls">
+            <button onclick="startRecording()">ろくおん</button><br>
+            <button onclick="playRecording()">さいせい</button><br>
+            <button onclick="nextWord()">つぎへ</button><br>
+            <button onclick="toggleKana()">ひらがな⇔カタカナ</button>
+        </div>
+    </div>
+
+    <script>
+        const hiraganaWords = [
+            "おはよう", "こんにちは", "こんばんは", "ありがとう", "ごめんなさい", "いってきます", "ただいま", "いただきます", "ごちそうさま", "さようなら",
+            "しゅくだい", "がっこう", "きゅうしょく", "せんせい", "ともだち", "きょうしつ", "じゅぎょう", "べんきょう", "おんがく", "えいが",
+            "きって", "きっぷ", "にっき", "しんぶん", "かんじ", "きょうかしょ", "じしょ", "でんわ", "けいたい", "でんき",
+            "しょくじ", "ゆうしょく", "ちゅうしょく", "あさごはん", "おやつ", "すいとう", "おべんとう", "おさら", "はし",
+            "おふろ", "せっけん", "ねまき", "ふとん", "まくら", "ゆめ",
+            "おかあさん", "おとうさん", "おにいさん", "おねえさん", "いもうと", "おとうと", "おじいさん", "おばあさん", "かぞく", "いえ",
+            "くるま", "じてんしゃ", "バス", "でんしゃ", "ひこうき", "ふね", "あるく", "はしる", "とぶ", "のる",
+            "あめ", "ゆき", "かぜ", "たいよう", "つき", "ほし", "そら", "くも", "にじ", "てんき",
+            "はな", "き", "くさ", "みず", "いけ", "かわ", "やま", "うみ", "もり", "どうぶつ",
+            "ねこ", "いぬ", "とり", "さかな", "うさぎ", "くま", "ぞう", "きりん"
+        ];
+
+        const katakanaWords = [
+            "アイス", "ケーキ", "ジュース", "コーヒー", "パン", "サンドイッチ", "ハンバーガー", "ピザ", "スープ", "チーズ",
+            "テレビ", "ラジオ", "コンピューター", "スマートフォン", "タブレット", "カメラ", "ビデオ", "ゲーム", "ヘッドホン", "マイク",
+            "バス", "タクシー", "トラック", "バイク", "ヘリコプター", "ジェット", "ボート", "ヨット", "エレベーター", "エスカレーター",
+            "ホテル", "レストラン", "カフェ", "スーパー", "コンビニ", "デパート", "ショッピング", "マーケット", "モール", "スタジアム",
+            "サッカー", "バスケット", "テニス", "ベースボール", "バレーボール", "スイミング", "スキー", "スケート", "ジョギング", "エクササイズ",
+            "ミュージック", "ダンス", "アート", "ペイント", "デザイン", "ファッション", "モデル", "ステージ", "ライブ", "イベント",
+            "ドクター", "ナース", "パイロット", "エンジニア", "プログラマー", "ティーチャー", "スタッフ", "マネージャー", "リーダー", "アシスタント",
+            "クラス", "レッスン", "テスト", "ホームワーク", "ノート", "ペン", "マーカー", "ボード", "スクール", "ユニフォーム",
+            "フレンド", "ファミリー", "ブラザー", "シスター", "マザー", "ファーザー", "グランドマザー", "グランドファーザー", "ハウス", "ルーム",
+            "ウィンドウ", "ドア", "テーブル", "チェア", "ベッド", "ソファ", "ライト", "カーテン", "クローゼット", "ミラー", "パンダ", "ライオン",
+            "シャンプー", "タオル", "パジャマ", "スプーン", "ベッド"
+        ];
+
+        let currentIndex = 0;
+        let isHiragana = true;
+        let mediaRecorder;
+        let audioChunks = [];
+        let audioBlob;
+        let audioUrl;
+        let audio;
+
+        function updateWord() {
+            const wordList = isHiragana ? hiraganaWords : katakanaWords;
+            document.getElementById("word").textContent = wordList[currentIndex];
+        }
+
+        function nextWord() {
+            const wordList = isHiragana ? hiraganaWords : katakanaWords;
+            currentIndex = (currentIndex + 1) % wordList.length;
+            updateWord();
+        }
+
+        function toggleKana() {
+            isHiragana = !isHiragana;
+            currentIndex = 0;
+            updateWord();
+        }
+
+        async function startRecording() {
+            document.getElementById("status").textContent = "ろくおんしています…";
+            if (!mediaRecorder) {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+                mediaRecorder.onstop = () => {
+                    audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+                    audioUrl = URL.createObjectURL(audioBlob);
+                    audio = new Audio(audioUrl);
+                    audioChunks = [];
+                };
+            }
+            audioChunks = [];
+            mediaRecorder.start();
+            setTimeout(() => {
+                mediaRecorder.stop();
+                document.getElementById("status").textContent = "";
+            }, 3000);
+        }
+
+        function playRecording() {
+            if (audio) {
+                audio.play();
+            }
+        }
+
+        updateWord();
+    </script>
+</body>
+</html>
